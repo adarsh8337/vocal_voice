@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Emotion Collector — Auto-Guided Dataset Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-900">Voice Emotion Collector</h1>
+        <p class="text-xs text-slate-500">Auto-guided 6-emotion recording — takes 2 minutes</p>
+      </div>
+      <span id="server-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">Checking...</span>
+    </div>
+  </header>
+
+  <main class="max-w-2xl mx-auto px-4 py-5 space-y-5">
+    <!-- Auto Speaker ID & Language -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div>
+          <div class="text-[11px] font-medium text-slate-500">Auto Speaker ID</div>
+          <div id="speaker-id-display" class="text-sm font-mono font-bold text-indigo-700">spk_0000</div>
+        </div>
+        <button id="btn-new-id" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">New ID</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <span class="text-xs font-medium text-slate-500">Current Language:</span>
+        <span id="lang-badge" class="px-3 py-1 rounded-lg bg-indigo-600 text-white text-xs font-bold">TELUGU (1/2)</span>
+      </div>
+    </div>
+
+    <!-- Continuous Progress Bar -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <span id="step-label" class="text-xs font-semibold uppercase tracking-wide text-indigo-600">Step 1 of 6</span>
+        <span class="text-xs text-slate-500">Server Total: <strong id="total-clips">0</strong> clips</span>
+      </div>
+      <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+        <div id="progress-bar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-300" style="width: 16.6%"></div>
+      </div>
+
+      <!-- Emotion Banner -->
+      <div class="p-4 rounded-xl bg-gradient-to-r from-indigo-50 to-slate-50 border border-indigo-100 flex flex-wrap items-center justify-between gap-2">
+        <div>
+          <div class="text-xs text-slate-500">Please speak this line with emotion:</div>
+          <div id="current-emotion-title" class="text-xl font-bold text-indigo-700 mt-0.5">NEUTRAL — Calm &amp; Natural</div>
+        </div>
+      </div>
+
+      <!-- Prompt -->
+      <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+        <div class="flex items-center justify-between mb-1.5">
+          <span class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Read Aloud (3–10 seconds)</span>
+          <button id="btn-next-prompt" class="text-xs text-indigo-600 font-medium hover:underline">Different sentence</button>
+        </div>
+        <p id="prompt-text" class="text-base sm:text-lg font-semibold text-slate-900 leading-relaxed"></p>
+        <p id="prompt-translit" class="text-sm font-medium text-indigo-700 mt-1.5"></p>
+      </div>
+
+      <!-- Recorder Controls -->
+      <div class="space-y-3">
+        <div class="flex items-center justify-between text-xs text-slate-500">
+          <span>Tap Start Recording, act the emotion, then tap Stop</span>
+          <span id="timer" class="font-mono font-semibold text-slate-700">0.0s / 12.0s</span>
+        </div>
+        <div class="flex flex-wrap gap-2.5">
+          <button id="btn-record" class="flex-1 py-3 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-semibold transition">
+            Start Recording
+          </button>
+          <button id="btn-stop" disabled class="py-3 px-5 rounded-xl bg-slate-200 text-slate-600 text-sm font-semibold disabled:opacity-50 transition">
+            Stop
+          </button>
+        </div>
+      </div>
+
+      <!-- Preview & Submit -->
+      <div id="preview-area" class="hidden pt-3 border-t border-slate-100 space-y-3">
+        <audio id="audio-player" controls class="w-full"></audio>
+        <div id="clip-info" class="text-xs text-emerald-700 bg-emerald-50 border border-emerald-200 rounded-lg px-3 py-2"></div>
+        <button id="btn-submit" class="w-full py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-semibold transition">
+          Submit &amp; Go to Next Emotion →
+        </button>
+      </div>
+
+      <!-- Completion Banner -->
+      <div id="done-banner" class="hidden p-5 rounded-xl bg-emerald-50 border border-emerald-200 text-center space-y-3">
+        <div class="text-lg font-bold text-emerald-800">All 12 Recordings Completed (Telugu + Hindi)!</div>
+        <p class="text-xs text-emerald-700">Your recordings have been saved automatically. Thank you for contributing!</p>
+        <button id="btn-restart" class="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">
+          Record Another Set
+        </button>
+      </div>
+    </div>
+
+    <div id="status-msg" class="hidden text-sm px-4 py-3 rounded-xl font-medium"></div>
+  </main>
+
+  <script>
+    const EMOTION_META = [
+      { id: "neutral", title: "NEUTRAL — Calm & Natural" },
+      { id: "happy", title: "HAPPY — Cheerful & Energetic" },
+      { id: "sad", title: "SAD — Soft & Low Tone" },
+      { id: "angry", title: "ANGRY — Firm & Loud" },
+      { id: "fear", title: "FEAR — Tense & Urgent" },
+      { id: "disgust", title: "DISGUST — Strong Aversion" }
+    ];
+
+    const RECORDING_FLOW = [
+      ...EMOTION_META.map((e) => ({ lang: "te", langLabel: "TELUGU (Part 1/2)", ...e })),
+      ...EMOTION_META.map((e) => ({ lang: "hi", langLabel: "HINDI (Part 2/2)", ...e }))
+    ];
+
+    const SHARED_SENTENCES = {
+      te: [
+        { text: "ఈరోజు వాతావరణం సాధారణంగా ఉంది, పనులు సమయానికి జరుగుతున్నాయి.", translit: "Eeroju vaataavaranam saadhaaranangaa undi, panulu samayaaniki jarugutunnaayi." },
+        { text: "రేపు ఉదయం పది గంటలకు మన సమావేశం ఉంది.", translit: "Repu udayam padi gantalaku mana samaavesham undi." },
+        { text: "దయచేసి ఈ ఫైలును పరిశీలించి మీ అభిప్రాయం చెప్పండి.", translit: "Dayachesi ee file-nu pariseelinchi mee abhipraayam cheppandi." },
+        { text: "నేను ఇప్పుడే ఆఫీసు నుండి ఇంటికి బయలుదేరాను.", translit: "Nenu ippude office nundi intiki bayaluderaanu." },
+        { text: "తలుపు దగ్గర పిల్లలు మాట్లాడుకుంటున్నారు, నేను వెళ్లి చూస్తాను.", translit: "Talupu daggara pillalu maatlaadukuntunnaaru, nenu velli choostaanu." }
+      ],
+      hi: [
+        { text: "आज मौसम सामान्य है और सारा काम समय पर चल रहा है।", translit: "Aaj mausam saamaanya hai aur saaraa kaam samay par chal rahaa hai." },
+        { text: "कल सुबह दस बजे हमारी अगली बैठक होने वाली है।", translit: "Kal subah das baje hamaari agli baithak hone waali hai." },
+        { text: "कृपया इस फाइल को देखकर अपना सुझाव बताइए।", translit: "Kripayaa is file ko dekhkar apnaa sujhaav bataaiye." },
+        { text: "मैं अभी-अभी दफ्तर से घर के लिए निकला हूँ।", translit: "Main abhi-abhi daftar se ghar ke liye niklaa hoon." },
+        { text: "दरवाजे के पास कुछ लोग बात कर रहे हैं, मैं देखकर आता हूँ।", translit: "Darwaaje ke paas kuch log baat kar rahe hain, main dekhkar aataa hoon." }
+      ]
+    };
+
+    const PROMPTS = {
+      te: {
+        neutral: SHARED_SENTENCES.te,
+        happy: SHARED_SENTENCES.te,
+        sad: SHARED_SENTENCES.te,
+        angry: SHARED_SENTENCES.te,
+        fear: SHARED_SENTENCES.te,
+        disgust: SHARED_SENTENCES.te
+      },
+      hi: {
+        neutral: SHARED_SENTENCES.hi,
+        happy: SHARED_SENTENCES.hi,
+        sad: SHARED_SENTENCES.hi,
+        angry: SHARED_SENTENCES.hi,
+        fear: SHARED_SENTENCES.hi,
+        disgust: SHARED_SENTENCES.hi
+      }
+    };
+
+    const state = {
+      speakerId: "",
+      emoIdx: 0,
+      promptIdx: 0,
+      recorder: null,
+      stream: null,
+      timerId: null,
+      startMs: 0,
+      pendingBlob: null
+    };
+
+    const el = (id) => document.getElementById(id);
+    const apiBase = () => (window.location.protocol.startsWith("http") && window.location.hostname !== "") ? window.location.origin : "";
+
+    function generateSpeakerId() {
+      const rnd = Math.random().toString(36).substring(2, 8);
+      return `spk_${rnd}`;
+    }
+
+    function initSpeakerId(forceNew = false) {
+      let id = "";
+      try {
+        if (!forceNew) id = localStorage.getItem("indiced_speaker_id") || "";
+        if (!id) {
+          id = generateSpeakerId();
+          localStorage.setItem("indiced_speaker_id", id);
+        }
+      } catch (_) {
+        id = generateSpeakerId();
+      }
+      state.speakerId = id;
+      el("speaker-id-display").textContent = id;
+    }
+
+    function showStatus(msg, ok = true) {
+      const box = el("status-msg");
+      box.textContent = msg;
+      box.className = ok
+        ? "text-sm px-4 py-3 rounded-xl font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
+        : "text-sm px-4 py-3 rounded-xl font-medium bg-rose-50 text-rose-800 border border-rose-200";
+      box.classList.remove("hidden");
+    }
+
+    function renderFlowStep() {
+      const done = state.emoIdx >= RECORDING_FLOW.length;
+      el("done-banner").classList.toggle("hidden", !done);
+      if (done) {
+        el("step-label").textContent = "Completed 12 of 12 (Telugu + Hindi)";
+        el("progress-bar").style.width = "100%";
+        el("lang-badge").textContent = "DONE";
+        return;
+      }
+
+      const step = RECORDING_FLOW[state.emoIdx];
+      el("step-label").textContent = `Step ${state.emoIdx + 1} of ${RECORDING_FLOW.length}`;
+      el("progress-bar").style.width = `${((state.emoIdx + 1) / RECORDING_FLOW.length) * 100}%`;
+      el("lang-badge").textContent = step.langLabel;
+      el("current-emotion-title").textContent = `${step.lang === "te" ? "Telugu" : "Hindi"}: ${step.title}`;
+
+      const list = PROMPTS[step.lang][step.id];
+      const item = list[state.promptIdx % list.length];
+      el("prompt-text").textContent = item.text;
+      el("prompt-translit").textContent = `Read in English letters: ${item.translit}`;
+    }
+
+    async function refreshStats() {
+      const base = apiBase();
+      const badge = el("server-badge");
+      if (!base) {
+        badge.textContent = "Preview Mode";
+        badge.className = "text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-medium";
+        return;
+      }
+      try {
+        const res = await fetch(`${base}/api/dataset/stats`);
+        const data = await res.json();
+        el("total-clips").textContent = String(data.total_clips || 0);
+        badge.textContent = "Auto-Save Connected";
+        badge.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium";
+      } catch (_) {
+        badge.textContent = "Server Offline";
+        badge.className = "text-xs px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-medium";
+      }
+    }
+
+    function encodeWavPcm16(samples, sr) {
+      const buf = new ArrayBuffer(44 + samples.length * 2);
+      const v = new DataView(buf);
+      const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+      v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      w(36, "data"); v.setUint32(40, samples.length * 2, true);
+      let off = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        off += 2;
+      }
+      return new Blob([buf], { type: "audio/wav" });
+    }
+
+    async function convertTo16kWav(blob) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+      const off = new OfflineAudioContext(1, Math.ceil(decoded.duration * 16000), 16000);
+      const src = off.createBufferSource();
+      src.buffer = decoded;
+      src.connect(off.destination);
+      src.start(0);
+      const rendered = await off.startRendering();
+      await ctx.close();
+      return { wav: encodeWavPcm16(rendered.getChannelData(0), 16000), duration: rendered.duration };
+    }
+
+    async function startRec() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showStatus("Microphone requires HTTPS. Share via ngrok/Cloudflare tunnel.", false);
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.stream = stream;
+        const chunks = [];
+        const rec = new MediaRecorder(stream);
+        state.recorder = rec;
+        rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+        rec.onstop = async () => {
+          const raw = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+          const { wav, duration } = await convertTo16kWav(raw);
+          state.pendingBlob = wav;
+          el("audio-player").src = URL.createObjectURL(wav);
+          el("clip-info").textContent = `Recorded ${duration.toFixed(2)}s (16 kHz WAV). Ready to submit.`;
+          el("preview-area").classList.remove("hidden");
+        };
+        rec.start();
+        state.startMs = Date.now();
+        el("btn-record").disabled = true;
+        el("btn-stop").disabled = false;
+        clearInterval(state.timerId);
+        state.timerId = setInterval(() => {
+          const sec = (Date.now() - state.startMs) / 1000;
+          el("timer").textContent = `${sec.toFixed(1)}s / 12.0s`;
+          if (sec >= 12.0) stopRec();
+        }, 100);
+      } catch (err) {
+        showStatus("Mic permission denied: " + err.message, false);
+      }
+    }
+
+    function stopRec() {
+      clearInterval(state.timerId);
+      if (state.recorder && state.recorder.state !== "inactive") state.recorder.stop();
+      if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
+      el("btn-record").disabled = false;
+      el("btn-stop").disabled = true;
+    }
+
+    async function submitAndAdvance() {
+      if (!state.pendingBlob || state.emoIdx >= RECORDING_FLOW.length) return;
+      const step = RECORDING_FLOW[state.emoIdx];
+      const base = apiBase();
+
+      if (!base) {
+        el("preview-area").classList.add("hidden");
+        state.pendingBlob = null;
+        state.emoIdx += 1;
+        renderFlowStep();
+        showStatus(`Preview: saved ${step.lang.toUpperCase()} '${step.id}'. Serve via FastAPI /collect to auto-save.`, true);
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("file", state.pendingBlob, `${state.speakerId}_${step.lang}_${step.id}_${Date.now()}.wav`);
+      fd.append("speaker_id", state.speakerId);
+      fd.append("language", step.lang);
+      fd.append("emotion", step.id);
+      fd.append("transcript", el("prompt-text").textContent || "");
+
+      el("btn-submit").disabled = true;
+      el("btn-submit").textContent = "Saving...";
+      try {
+        const res = await fetch(`${base}/api/dataset/submit`, { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+        el("preview-area").classList.add("hidden");
+        state.pendingBlob = null;
+        state.emoIdx += 1;
+        if (state.emoIdx === 6) {
+          state.promptIdx += 1;
+          showStatus("Telugu completed! Now starting Hindi (Steps 7-12).", true);
+        } else {
+          showStatus(`Saved ${step.lang.toUpperCase()} '${step.id}' clip!`, true);
+        }
+        renderFlowStep();
+        await refreshStats();
+      } catch (err) {
+        showStatus("Upload error: " + err.message, false);
+      } finally {
+        el("btn-submit").disabled = false;
+        el("btn-submit").textContent = "Submit & Go to Next Emotion →";
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initSpeakerId(false);
+      el("btn-new-id").addEventListener("click", () => initSpeakerId(true));
+      el("btn-next-prompt").addEventListener("click", () => { state.promptIdx += 1; renderFlowStep(); });
+      el("btn-restart").addEventListener("click", () => {
+        state.emoIdx = 0;
+        state.promptIdx += 1;
+        renderFlowStep();
+      });
+      el("btn-record").addEventListener("click", startRec);
+      el("btn-stop").addEventListener("click", stopRec);
+      el("btn-submit").addEventListener("click", submitAndAdvance);
+      renderFlowStep();
+      refreshStats();
+    });
+  </script>
+</body>
+</html>
