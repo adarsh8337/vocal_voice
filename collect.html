@@ -1,0 +1,513 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Voice Emotion Collector — Bilingual 60-Clip Studio</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <style>
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <header class="bg-white border-b border-slate-200 sticky top-0 z-20">
+    <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-2">
+      <div>
+        <h1 class="text-base sm:text-lg font-bold text-slate-900">Voice Emotion Collector</h1>
+        <p class="text-xs text-slate-500">Pick your first language (30 clips), then continue to the next (30 clips)</p>
+      </div>
+      <span id="server-badge" class="text-xs px-2.5 py-1 rounded-full bg-slate-100 text-slate-600 font-medium">Checking...</span>
+    </div>
+  </header>
+
+  <main class="max-w-2xl mx-auto px-4 py-5 space-y-5">
+    <!-- Auto Speaker ID & Language Dropdown -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-3">
+        <div>
+          <div class="text-[11px] font-medium text-slate-500">Auto Speaker ID</div>
+          <div id="speaker-id-display" class="text-sm font-mono font-bold text-indigo-700">spk_0000</div>
+        </div>
+        <button id="btn-new-id" class="text-xs px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium">New ID</button>
+      </div>
+      <div class="flex items-center gap-2">
+        <label for="lang-select" class="text-xs font-medium text-slate-600">Language:</label>
+        <select id="lang-select" class="px-3 py-1.5 rounded-lg border border-slate-300 text-sm bg-white font-semibold text-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500">
+          <option value="te">Telugu (30 clips)</option>
+          <option value="hi">Hindi (30 clips)</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- Main Recording Card -->
+    <div class="bg-white rounded-2xl border border-slate-200 p-5 shadow-sm space-y-4">
+      <div class="flex items-center justify-between">
+        <span id="step-label" class="text-xs font-semibold uppercase tracking-wide text-indigo-600">Telugu • Step 1 of 30 • Sentence 1 of 5</span>
+        <span class="text-xs text-slate-500">Saved on Server: <strong id="total-clips">0</strong></span>
+      </div>
+      <div class="w-full bg-slate-100 h-2.5 rounded-full overflow-hidden">
+        <div id="progress-bar" class="bg-indigo-600 h-2.5 rounded-full transition-all duration-300" style="width: 3.33%"></div>
+      </div>
+
+      <!-- Active Recording UI -->
+      <div id="active-flow" class="space-y-4">
+        <!-- High-Visibility Color-Coded Emotion Spotlight -->
+        <div id="emotion-card" class="p-4 sm:p-5 rounded-2xl border-2 transition-colors duration-300 bg-slate-100 border-slate-300">
+          <div class="flex items-center gap-3">
+            <div id="emotion-emoji" class="text-3xl sm:text-4xl select-none">😐</div>
+            <div>
+              <div class="text-[11px] font-bold uppercase tracking-wider opacity-80">Speak With This Emotion</div>
+              <div id="current-emotion-title" class="text-xl sm:text-2xl font-extrabold tracking-tight">NEUTRAL</div>
+            </div>
+          </div>
+          <div class="mt-3 space-y-1 text-xs sm:text-sm">
+            <div id="emotion-scenario" class="font-semibold">Imagine: You are casually informing a friend with zero drama.</div>
+            <div id="emotion-tip" class="opacity-90">Voice Tip: Steady, relaxed, everyday speaking speed.</div>
+          </div>
+        </div>
+
+        <!-- Engaging Shared Sentence -->
+        <div class="p-4 rounded-xl bg-slate-50 border border-slate-200">
+          <div class="flex items-center justify-between mb-1.5">
+            <span id="sentence-badge" class="text-[11px] font-semibold uppercase tracking-wide text-slate-500">Sentence 1 of 5 (Read Aloud)</span>
+          </div>
+          <p id="prompt-text" class="text-lg sm:text-xl font-bold text-slate-900 leading-relaxed"></p>
+          <p id="prompt-translit" class="text-sm font-medium text-indigo-700 mt-2"></p>
+        </div>
+
+        <!-- Recorder Controls -->
+        <div class="space-y-3">
+          <div class="flex items-center justify-between text-xs text-slate-500">
+            <span>Act the emotion in your voice — don't read flatly!</span>
+            <span id="timer" class="font-mono font-semibold text-slate-700">0.0s / 12.0s</span>
+          </div>
+          <div class="flex flex-wrap gap-2.5">
+            <button id="btn-record" class="flex-1 py-3.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white text-sm font-bold transition shadow-sm">
+              Start Recording
+            </button>
+            <button id="btn-stop" disabled class="py-3.5 px-5 rounded-xl bg-slate-200 text-slate-600 text-sm font-bold disabled:opacity-50 transition">
+              Stop
+            </button>
+          </div>
+        </div>
+
+        <!-- Preview & Submit -->
+        <div id="preview-area" class="hidden pt-3 border-t border-slate-100 space-y-3">
+          <audio id="audio-player" controls class="w-full"></audio>
+          <div id="clip-info" class="text-xs rounded-lg px-3 py-2 border"></div>
+          <button id="btn-submit" class="w-full py-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition">
+            Submit &amp; Next →
+          </button>
+        </div>
+      </div>
+
+      <!-- Prompt to Continue to the Other Language -->
+      <div id="next-lang-banner" class="hidden p-5 rounded-2xl bg-indigo-50 border-2 border-indigo-200 text-center space-y-3">
+        <div id="next-lang-heading" class="text-lg font-extrabold text-indigo-900">Telugu Complete (30/30)!</div>
+        <p id="next-lang-sub" class="text-xs sm:text-sm text-indigo-700">Great job! Now please record the second language (Hindi — 30 clips) so we have both languages in your voice.</p>
+        <button id="btn-start-other-lang" class="w-full sm:w-auto px-6 py-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-sm font-bold transition shadow-sm">
+          Continue to Hindi (30 clips) →
+        </button>
+      </div>
+
+      <!-- Final Completion Banner (Both Languages Done) -->
+      <div id="done-banner" class="hidden p-5 rounded-2xl bg-emerald-50 border-2 border-emerald-200 text-center space-y-3">
+        <div class="text-lg font-extrabold text-emerald-800">All 60 Recordings Completed (30 Telugu + 30 Hindi)!</div>
+        <p class="text-xs sm:text-sm text-emerald-700">Every clip has been saved automatically to the dataset. Thank you for helping!</p>
+        <button id="btn-restart" class="px-5 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold">
+          Start New Speaker Session
+        </button>
+      </div>
+    </div>
+
+    <div id="status-msg" class="hidden text-sm px-4 py-3 rounded-xl font-medium"></div>
+  </main>
+
+  <script>
+    const SHARED_SENTENCES = {
+      te: [
+        { text: "నీవు నిజంగానే ఆ పని చేశావా, నమ్మలేకపోతున్నాను!", translit: "Neevu nijangaane aa pani chesaavaa, nammalekapotunnaanu!" },
+        { text: "తలుపు బయట ఎవరో పిలుస్తున్నారు, వెళ్లి చూడు!", translit: "Talupu bayata evaro pilustunnaaru, velli choodu!" },
+        { text: "మన రిజల్ట్స్ ఇప్పుడే వచ్చాయి, వెంటనే ఫోన్ చూడు!", translit: "Mana results ippude vachaayi, ventane phone choodu!" },
+        { text: "ఆ డబ్బాలో ఏముందో నాకు అసలు తెలియదు!", translit: "Aa dabbaalo emundo naaku asalu teliyadu!" },
+        { text: "రేపు ఉదయం మనం అందరం అక్కడికి వెళ్తున్నాము.", translit: "Repu udayam manam andaram akkadiki veltunnaamu." }
+      ],
+      hi: [
+        { text: "क्या तुमने सच में यह कर दिया, मुझे यकीन नहीं हो रहा!", translit: "Kyaa tumne sach mein yah kar diyaa, mujhe yakeen nahin ho rahaa!" },
+        { text: "दरवाजे के बाहर कोई बुला रहा है, जाकर देखो!", translit: "Darwaaje ke baahar koi bulaa rahaa hai, jaakar dekho!" },
+        { text: "हमारा रिजल्ट अभी-अभी आया है, जल्दी फोन देखो!", translit: "Hamaaraa result abhi-abhi aayaa hai, jaldi phone dekho!" },
+        { text: "उस डिब्बे के अंदर क्या है, मुझे बिल्कुल नहीं पता!", translit: "Us dibbe ke andar kyaa hai, mujhe bilkul nahin pataa!" },
+        { text: "कल सुबह हम सब लोग वहाँ जा रहे हैं।", translit: "Kal subah hum sab log wahaan jaa rahe hain." }
+      ]
+    };
+
+    const EMOTION_META = [
+      {
+        id: "neutral",
+        title: "NEUTRAL — Calm & Normal",
+        emoji: "😐",
+        cardClass: "bg-slate-100 border-slate-300 text-slate-800",
+        scenario: "Imagine: You are casually informing a friend with zero drama.",
+        tip: "Voice Tip: Steady, relaxed, everyday speaking speed.",
+        highEnergy: false
+      },
+      {
+        id: "happy",
+        title: "HAPPY — Excited & Smiling!",
+        emoji: "😄",
+        cardClass: "bg-emerald-50 border-emerald-400 text-emerald-900",
+        scenario: "Imagine: You just won a prize or got great news!",
+        tip: "Voice Tip: Smile while talking! Bright, energetic, raised pitch.",
+        highEnergy: true
+      },
+      {
+        id: "sad",
+        title: "SAD — Hurt & Heartbroken",
+        emoji: "😢",
+        cardClass: "bg-sky-50 border-sky-400 text-sky-900",
+        scenario: "Imagine: You missed something important and feel completely down.",
+        tip: "Voice Tip: Speak softly and slowly with a heavy, low voice.",
+        highEnergy: false
+      },
+      {
+        id: "angry",
+        title: "ANGRY — Furious & Loud!",
+        emoji: "😠",
+        cardClass: "bg-rose-50 border-rose-500 text-rose-900",
+        scenario: "Imagine: Someone broke your phone or lied to your face!",
+        tip: "Voice Tip: Strong, loud, sharp stress on every word!",
+        highEnergy: true
+      },
+      {
+        id: "fear",
+        title: "FEAR — Scared & Panicking!",
+        emoji: "😨",
+        cardClass: "bg-violet-50 border-violet-400 text-violet-900",
+        scenario: "Imagine: You heard a creepy sound in the dark right behind you!",
+        tip: "Voice Tip: Shaky, fast, breathless, urgent tone!",
+        highEnergy: false
+      },
+      {
+        id: "disgust",
+        title: "DISGUST — Grossed Out!",
+        emoji: "🤢",
+        cardClass: "bg-amber-50 border-amber-400 text-amber-900",
+        scenario: "Imagine: You just smelled rotten garbage or spoiled food!",
+        tip: "Voice Tip: Wrinkle your nose and sound repulsed / annoyed!",
+        highEnergy: false
+      }
+    ];
+
+    function buildStepsForLang(lang) {
+      const langName = lang === "te" ? "Telugu" : "Hindi";
+      const sents = SHARED_SENTENCES[lang];
+      const steps = [];
+      for (const emo of EMOTION_META) {
+        sents.forEach((sent, idx) => {
+          steps.push({
+            lang,
+            langName,
+            ...emo,
+            sentenceNum: idx + 1,
+            totalSentences: sents.length,
+            text: sent.text,
+            translit: sent.translit
+          });
+        });
+      }
+      return steps;
+    }
+
+    const state = {
+      speakerId: "",
+      currentLang: "te",
+      stepIdx: 0,
+      completedLangs: { te: false, hi: false },
+      recorder: null,
+      stream: null,
+      timerId: null,
+      startMs: 0,
+      pendingBlob: null
+    };
+
+    const el = (id) => document.getElementById(id);
+    const apiBase = () => (window.location.protocol.startsWith("http") && window.location.hostname !== "") ? window.location.origin : "";
+
+    function generateSpeakerId() {
+      return `spk_${Math.random().toString(36).substring(2, 8)}`;
+    }
+
+    function initSpeakerId(forceNew = false) {
+      let id = "";
+      try {
+        if (!forceNew) id = localStorage.getItem("indiced_speaker_id") || "";
+        if (!id) {
+          id = generateSpeakerId();
+          localStorage.setItem("indiced_speaker_id", id);
+        }
+      } catch (_) {
+        id = generateSpeakerId();
+      }
+      state.speakerId = id;
+      el("speaker-id-display").textContent = id;
+    }
+
+    function showStatus(msg, ok = true) {
+      const box = el("status-msg");
+      box.textContent = msg;
+      box.className = ok
+        ? "text-sm px-4 py-3 rounded-xl font-medium bg-emerald-50 text-emerald-800 border border-emerald-200"
+        : "text-sm px-4 py-3 rounded-xl font-medium bg-rose-50 text-rose-800 border border-rose-200";
+      box.classList.remove("hidden");
+    }
+
+    function renderFlowStep() {
+      const steps = buildStepsForLang(state.currentLang);
+      const total = steps.length; // 30
+      const langDone = state.stepIdx >= total;
+      const bothDone = state.completedLangs.te && state.completedLangs.hi;
+
+      el("active-flow").classList.toggle("hidden", langDone);
+      el("next-lang-banner").classList.toggle("hidden", !langDone || bothDone);
+      el("done-banner").classList.toggle("hidden", !bothDone);
+
+      if (bothDone) {
+        el("step-label").textContent = "All 60 Clips Completed (Telugu + Hindi)";
+        el("progress-bar").style.width = "100%";
+        return;
+      }
+
+      if (langDone) {
+        const doneName = state.currentLang === "te" ? "Telugu" : "Hindi";
+        const otherLang = state.currentLang === "te" ? "hi" : "te";
+        const otherName = otherLang === "te" ? "Telugu" : "Hindi";
+        el("step-label").textContent = `${doneName} Completed (30 of 30)`;
+        el("progress-bar").style.width = "100%";
+        el("next-lang-heading").textContent = `${doneName} Complete (30/30)!`;
+        el("next-lang-sub").textContent = `Great job! Now please record ${otherName} (30 clips) so we have both languages in your voice.`;
+        el("btn-start-other-lang").textContent = `Continue to ${otherName} (30 clips) →`;
+        return;
+      }
+
+      const step = steps[state.stepIdx];
+      el("step-label").textContent = `${step.langName} • Step ${state.stepIdx + 1} of ${total} • Sentence ${step.sentenceNum} of ${step.totalSentences}`;
+      el("progress-bar").style.width = `${((state.stepIdx + 1) / total) * 100}%`;
+
+      el("emotion-card").className = `p-4 sm:p-5 rounded-2xl border-2 transition-colors duration-300 ${step.cardClass}`;
+      el("emotion-emoji").textContent = step.emoji;
+      el("current-emotion-title").textContent = `${step.langName}: ${step.title}`;
+      el("emotion-scenario").textContent = step.scenario;
+      el("emotion-tip").textContent = step.tip;
+
+      el("sentence-badge").textContent = `Sentence ${step.sentenceNum} of ${step.totalSentences} (Read Aloud)`;
+      el("prompt-text").textContent = step.text;
+      el("prompt-translit").textContent = `Read in English letters: ${step.translit}`;
+    }
+
+    async function refreshStats() {
+      const base = apiBase();
+      const badge = el("server-badge");
+      if (!base) {
+        badge.textContent = "Preview Mode";
+        badge.className = "text-xs px-2.5 py-1 rounded-full bg-amber-50 text-amber-700 font-medium";
+        return;
+      }
+      try {
+        const res = await fetch(`${base}/api/dataset/stats`);
+        const data = await res.json();
+        el("total-clips").textContent = String(data.total_clips || 0);
+        badge.textContent = "Auto-Save Connected";
+        badge.className = "text-xs px-2.5 py-1 rounded-full bg-emerald-50 text-emerald-700 font-medium";
+      } catch (_) {
+        badge.textContent = "Server Offline";
+        badge.className = "text-xs px-2.5 py-1 rounded-full bg-rose-50 text-rose-700 font-medium";
+      }
+    }
+
+    function encodeWavPcm16(samples, sr) {
+      const buf = new ArrayBuffer(44 + samples.length * 2);
+      const v = new DataView(buf);
+      const w = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      w(0, "RIFF"); v.setUint32(4, 36 + samples.length * 2, true); w(8, "WAVE"); w(12, "fmt ");
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true);
+      v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      w(36, "data"); v.setUint32(40, samples.length * 2, true);
+      let off = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        v.setInt16(off, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        off += 2;
+      }
+      return new Blob([buf], { type: "audio/wav" });
+    }
+
+    async function convertTo16kWav(blob) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      const ctx = new Ctx();
+      const decoded = await ctx.decodeAudioData(await blob.arrayBuffer());
+      const off = new OfflineAudioContext(1, Math.ceil(decoded.duration * 16000), 16000);
+      const src = off.createBufferSource();
+      src.buffer = decoded;
+      src.connect(off.destination);
+      src.start(0);
+      const rendered = await off.startRendering();
+      await ctx.close();
+      const ch0 = rendered.getChannelData(0);
+      let sumSq = 0;
+      for (let i = 0; i < ch0.length; i++) sumSq += ch0[i] * ch0[i];
+      const rms = Math.sqrt(sumSq / Math.max(1, ch0.length));
+      return { wav: encodeWavPcm16(ch0, 16000), duration: rendered.duration, rms };
+    }
+
+    async function startRec() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showStatus("Microphone requires HTTPS. Open the Render HTTPS link.", false);
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.stream = stream;
+        const chunks = [];
+        const rec = new MediaRecorder(stream);
+        state.recorder = rec;
+        rec.ondataavailable = (e) => { if (e.data.size > 0) chunks.push(e.data); };
+        rec.onstop = async () => {
+          const raw = new Blob(chunks, { type: rec.mimeType || "audio/webm" });
+          const { wav, duration, rms } = await convertTo16kWav(raw);
+          state.pendingBlob = wav;
+          el("audio-player").src = URL.createObjectURL(wav);
+
+          const steps = buildStepsForLang(state.currentLang);
+          const step = steps[state.stepIdx];
+          const infoBox = el("clip-info");
+          if (duration < 0.7) {
+            infoBox.className = "text-xs rounded-lg px-3 py-2 border bg-rose-50 text-rose-800 border-rose-200";
+            infoBox.textContent = `Too short (${duration.toFixed(2)}s). Tap Start Recording again and speak the full line.`;
+          } else if (step && step.highEnergy && rms < 0.015) {
+            infoBox.className = "text-xs rounded-lg px-3 py-2 border bg-amber-50 text-amber-800 border-amber-200";
+            infoBox.textContent = `Recorded ${duration.toFixed(2)}s — sounded a bit soft for ${step.id.toUpperCase()}! Re-record with more energy or tap Submit.`;
+          } else {
+            infoBox.className = "text-xs rounded-lg px-3 py-2 border bg-emerald-50 text-emerald-800 border-emerald-200";
+            infoBox.textContent = `Great take! ${duration.toFixed(2)}s recorded. Tap Submit & Next.`;
+          }
+          el("preview-area").classList.remove("hidden");
+        };
+        rec.start();
+        state.startMs = Date.now();
+        el("btn-record").disabled = true;
+        el("btn-stop").disabled = false;
+        clearInterval(state.timerId);
+        state.timerId = setInterval(() => {
+          const sec = (Date.now() - state.startMs) / 1000;
+          el("timer").textContent = `${sec.toFixed(1)}s / 12.0s`;
+          if (sec >= 12.0) stopRec();
+        }, 100);
+      } catch (err) {
+        showStatus("Mic permission denied: " + err.message, false);
+      }
+    }
+
+    function stopRec() {
+      clearInterval(state.timerId);
+      if (state.recorder && state.recorder.state !== "inactive") state.recorder.stop();
+      if (state.stream) state.stream.getTracks().forEach((t) => t.stop());
+      el("btn-record").disabled = false;
+      el("btn-stop").disabled = true;
+    }
+
+    async function submitAndAdvance() {
+      const steps = buildStepsForLang(state.currentLang);
+      if (!state.pendingBlob || state.stepIdx >= steps.length) return;
+      const step = steps[state.stepIdx];
+      const base = apiBase();
+
+      if (!base) {
+        el("preview-area").classList.add("hidden");
+        state.pendingBlob = null;
+        state.stepIdx += 1;
+        if (state.stepIdx >= steps.length) state.completedLangs[state.currentLang] = true;
+        renderFlowStep();
+        showStatus(`Preview: saved ${step.langName} '${step.id}' (Sentence ${step.sentenceNum}/5).`, true);
+        return;
+      }
+
+      const fd = new FormData();
+      fd.append("file", state.pendingBlob, `${state.speakerId}_${step.lang}_${step.id}_s${step.sentenceNum}_${Date.now()}.wav`);
+      fd.append("speaker_id", state.speakerId);
+      fd.append("language", step.lang);
+      fd.append("emotion", step.id);
+      fd.append("transcript", step.text);
+
+      el("btn-submit").disabled = true;
+      el("btn-submit").textContent = "Saving...";
+      try {
+        const res = await fetch(`${base}/api/dataset/submit`, { method: "POST", body: fd });
+        const data = await res.json();
+        if (!res.ok) throw new Error(data.detail || "Upload failed");
+        el("preview-area").classList.add("hidden");
+        state.pendingBlob = null;
+        state.stepIdx += 1;
+        if (state.stepIdx >= steps.length) {
+          state.completedLangs[state.currentLang] = true;
+        }
+        showStatus(`Saved ${step.langName} '${step.id}' (${step.sentenceNum}/5)!`, true);
+        renderFlowStep();
+        await refreshStats();
+      } catch (err) {
+        showStatus("Upload error: " + err.message, false);
+      } finally {
+        el("btn-submit").disabled = false;
+        el("btn-submit").textContent = "Submit & Next →";
+      }
+    }
+
+    window.addEventListener("DOMContentLoaded", () => {
+      initSpeakerId(false);
+
+      el("lang-select").addEventListener("change", () => {
+        state.currentLang = el("lang-select").value;
+        state.stepIdx = 0;
+        el("preview-area").classList.add("hidden");
+        state.pendingBlob = null;
+        renderFlowStep();
+      });
+
+      el("btn-start-other-lang").addEventListener("click", () => {
+        const otherLang = state.currentLang === "te" ? "hi" : "te";
+        state.currentLang = otherLang;
+        el("lang-select").value = otherLang;
+        state.stepIdx = 0;
+        el("preview-area").classList.add("hidden");
+        state.pendingBlob = null;
+        renderFlowStep();
+      });
+
+      el("btn-new-id").addEventListener("click", () => {
+        initSpeakerId(true);
+        state.stepIdx = 0;
+        state.completedLangs = { te: false, hi: false };
+        renderFlowStep();
+      });
+
+      el("btn-restart").addEventListener("click", () => {
+        initSpeakerId(true);
+        state.currentLang = "te";
+        el("lang-select").value = "te";
+        state.stepIdx = 0;
+        state.completedLangs = { te: false, hi: false };
+        renderFlowStep();
+      });
+
+      el("btn-record").addEventListener("click", startRec);
+      el("btn-stop").addEventListener("click", stopRec);
+      el("btn-submit").addEventListener("click", submitAndAdvance);
+      renderFlowStep();
+      refreshStats();
+    });
+  </script>
+</body>
+</html>
